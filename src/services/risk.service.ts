@@ -1,4 +1,5 @@
 import { config } from "../config/config";
+import { convertToBase } from "../utils/fx";
 
 interface RiskPayload {
   amount: number;
@@ -25,10 +26,13 @@ export function scoreRisk(payload: RiskPayload): RiskResult {
   const reasons: string[] = [];
   const recommendations: string[] = [];
 
-  // Amount-based risk
-  if (payload.amount > config.AMOUNT_THRESHOLD) {
+  // Amount-based risk (converted to base currency for comparison)
+  const amountInBase = convertToBase(payload.amount, payload.currency);
+  if (amountInBase > config.AMOUNT_THRESHOLD) {
     score += 0.3;
-    reasons.push(`Amount ${payload.amount} ${payload.currency} exceeds threshold ${config.AMOUNT_THRESHOLD}`);
+    reasons.push(
+      `Amount ${payload.amount} ${payload.currency} (~${Math.round(amountInBase)} ${config.RISK_BASE_CURRENCY}) exceeds threshold ${config.AMOUNT_THRESHOLD} ${config.RISK_BASE_CURRENCY}`
+    );
     recommendations.push("Consider manual review for high-value transactions");
   }
 

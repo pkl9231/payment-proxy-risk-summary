@@ -524,6 +524,43 @@ The system uses OpenAI's GPT models to provide:
 - Confidence scores
 - Additional verification steps
 
+## 🤖 LLM Providers
+
+You can choose between OpenAI and Google Gemini for risk summaries.
+
+### Configure Provider
+
+Add to your `.env`:
+```env
+# Choose provider: openai | gemini
+LLM_PROVIDER=gemini
+
+# OpenAI (if using OpenAI)
+OPENAI_API_KEY=your_openai_key
+LLM_MODEL=gpt-4o-mini
+LLM_MAX_TOKENS=150
+
+# Google Gemini (if using Gemini)
+GEMINI_API_KEY=your_gemini_key
+GEMINI_MODEL=gemini-1.5-flash
+```
+
+### How selection works
+- If `LLM_PROVIDER=gemini` and `GEMINI_API_KEY` is set → uses Gemini
+- Else if `LLM_PROVIDER=openai` and `OPENAI_API_KEY` is set → uses OpenAI
+- Else tries the other provider if its API key exists
+- Else falls back to a lightweight mock summary
+
+### Example Response (Gemini)
+```json
+{
+  "summary": "Low risk transaction with standard parameters.",
+  "action": "proceed",
+  "confidence": 0.84,
+  "additionalChecks": ["Verify billing email", "Check IP reputation"]
+}
+```
+
 ## 🏗️ Project Structure
 
 ```
@@ -717,3 +754,26 @@ The application uses MongoDB for persistent data storage with the following feat
 - [ ] Admin dashboard
 - [ ] API rate limiting
 - [ ] WebSocket support for real-time updates
+
+### Currency-Aware Risk Thresholds
+
+The risk engine evaluates transaction amounts in a single base currency so international payments are assessed fairly.
+
+- Base currency is configurable via `RISK_BASE_CURRENCY` (default: `INR`).
+- Amounts are converted to the base currency before comparing with `AMOUNT_THRESHOLD`.
+- Default FX rates are built-in; you can override via `FX_RATES_JSON`.
+
+Example:
+- If `RISK_BASE_CURRENCY=INR` and `AMOUNT_THRESHOLD=12000`, then `1500 USD` (~₹124,500 at 1 USD = ₹83) exceeds the threshold and will trigger high-value risk logic.
+
+#### Configure
+```env
+RISK_BASE_CURRENCY=INR
+AMOUNT_THRESHOLD=12000
+# Optional: override default FX rates (units per USD)
+FX_RATES_JSON={"USD":1,"INR":83,"EUR":0.92,"GBP":0.78}
+```
+
+The `/charge` response `transaction.riskReasons` will include a message like:
+
+"Amount 1500 USD (~124500 INR) exceeds threshold 12000 INR"
